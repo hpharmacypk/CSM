@@ -9,7 +9,8 @@ import { useEffect, useRef, type ReactNode } from "react";
  *  - Larger screens: "dropdown" sits under its trigger (the caller wraps the
  *    trigger + sheet in a `relative` element), right-aligned and never wider
  *    than the viewport; "dialog" is centered.
- * Always has a visible close button; Escape and the backdrop close it.
+ * With onClose it has a visible close button, and Escape and the backdrop close
+ * it. Without onClose it cannot be dismissed.
  */
 export function NotificationSheet({
   open,
@@ -20,7 +21,7 @@ export function NotificationSheet({
   children,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   title: string;
   variant?: "dropdown" | "dialog";
   testId?: string;
@@ -31,7 +32,7 @@ export function NotificationSheet({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onClose?.();
     };
     document.addEventListener("keydown", onKey);
     ref.current?.focus();
@@ -68,6 +69,7 @@ export function NotificationSheet({
         <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-line sm:hidden" />
         <div className="flex items-start gap-2">
           <p className="min-w-0 flex-1 break-words pt-1.5 text-sm font-semibold text-ink">{title}</p>
+          {onClose ? (
           <button
             type="button"
             onClick={onClose}
@@ -79,6 +81,7 @@ export function NotificationSheet({
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
+          ) : null}
         </div>
         <div className="break-words">{children}</div>
       </div>

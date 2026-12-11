@@ -13,9 +13,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getAdminBrowserClient(), []);
   const router = useRouter();
   const pathname = usePathname();
-  // On phones the list and the detail pane (thread or Labels) take turns.
+  // On phones the list and the detail pane (thread, Labels or Phones) take turns.
   const inThread = pathname !== "/admin";
   const onLabels = pathname.startsWith("/admin/labels");
+  const onPhones = pathname.startsWith("/admin/phones");
+  const onInbox = !onLabels && !onPhones;
+  const tabClass = (active: boolean) =>
+    `flex-1 rounded-full px-3 py-1.5 text-center transition sm:flex-none ${active ? "bg-surface font-semibold text-brand-ink shadow-bubble" : "text-muted hover:text-ink"}`;
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -33,25 +37,34 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="flex h-full flex-col bg-canvas">
         {/* On phones an open chat gets the full screen; its own header has a back button. */}
         <header
-          className={`${inThread ? "hidden md:flex" : "flex"} h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 sm:px-4`}
+          className={`${inThread ? "hidden md:flex" : "flex"} min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:flex-nowrap sm:px-4 sm:py-0`}
         >
           <Brand subtitle="Support inbox" className="h-10" subtitleOnMobile={false} />
-          <nav className="ml-auto flex items-center gap-0.5 rounded-full border border-line bg-canvas p-0.5 text-sm" aria-label="Admin sections">
+          {/* On phones the sections get their own row under the logo. */}
+          <nav className="order-last flex w-full items-center gap-0.5 sm:order-none sm:ml-auto sm:w-auto rounded-full border border-line bg-canvas p-0.5 text-sm" aria-label="Admin sections">
             <Link
               href="/admin"
-              aria-current={!onLabels ? "page" : undefined}
-              className={`rounded-full px-3 py-1.5 transition ${!onLabels ? "bg-surface font-semibold text-brand-ink shadow-bubble" : "text-muted hover:text-ink"}`}
+              aria-current={onInbox ? "page" : undefined}
+              className={tabClass(onInbox)}
             >
               Inbox
             </Link>
             <Link
               href="/admin/labels"
               aria-current={onLabels ? "page" : undefined}
-              className={`rounded-full px-3 py-1.5 transition ${onLabels ? "bg-surface font-semibold text-brand-ink shadow-bubble" : "text-muted hover:text-ink"}`}
+              className={tabClass(onLabels)}
             >
               Labels
             </Link>
+            <Link
+              href="/admin/phones"
+              aria-current={onPhones ? "page" : undefined}
+              className={tabClass(onPhones)}
+            >
+              Phones
+            </Link>
           </nav>
+          <div className="ml-auto flex items-center gap-2 sm:ml-0">
           <AdminNotificationsButton supabase={supabase} />
           <button
             type="button"
@@ -66,6 +79,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </svg>
             <span className="hidden sm:inline">{signingOut ? "Signing out…" : "Sign out"}</span>
           </button>
+          </div>
         </header>
         <div className="flex min-h-0 flex-1">
           <aside

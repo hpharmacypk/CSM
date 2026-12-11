@@ -1099,6 +1099,22 @@ Bell panels and the prompt are a bottom sheet on phones: full width, safe-area p
 wrapping text, scrolling inside, and an always-visible close button. On larger screens
 they are a dropdown or centered dialog kept inside the viewport.
 
+## Update: customer phone numbers
+
+- **Popup:** a customer with no saved number must enter one before using the chat (existing
+  customers too). It cannot be skipped or closed; the page behind it is locked. This is enforced
+  in the Inbox page, not in the database. The notification prompt comes after it. Customers can
+  change the number later in **My profile**.
+- **Admin:** the **Phones** section (`/admin/phones`) lists every number, newest first, with
+  search, copy and a link to the chat.
+- **Format:** Pakistani numbers are saved as `+92...`; other countries need `+` or `00`.
+  The number is not verified (no OTP).
+- **Migration:** `supabase/migrations/20261211000100_customer_phone_numbers.sql` (after
+  `20261125000100_web_push.sql`). Numbers live in `private.customer_phones`: a customer can
+  reach only their own, the full list is admin-only, and deleting a customer deletes the number.
+- **Order:** either way works. Before the migration there is no popup and the section says it is
+  not set up.
+
 ## Public launch checklist (Phase 4, not done yet)
 
 - [ ] **CAPTCHA for anonymous sign-ins.** Enable Cloudflare Turnstile under

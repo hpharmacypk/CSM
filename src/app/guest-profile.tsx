@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Avatar, PROFILE_BUCKET, customerLabel } from "@/components/Avatar";
 import { IMAGE_ACCEPT, ImagePrepError, prepareImage } from "@/lib/chat/image";
+import { PHONE_HINT, type MyPhone } from "./guest-phone";
 
 export type MyProfile = {
   id: string;
@@ -37,7 +38,7 @@ export function useMyProfile(supabase: SupabaseClient) {
 }
 
 /** Header button showing the guest's photo/name; opens "My profile". */
-export function GuestProfileButton({ supabase }: { supabase: SupabaseClient }) {
+export function GuestProfileButton({ supabase, phone }: { supabase: SupabaseClient; phone: MyPhone }) {
   const [profile, setProfile] = useMyProfile(supabase);
   const [open, setOpen] = useState(false);
   if (!profile) return null;
@@ -57,6 +58,7 @@ export function GuestProfileButton({ supabase }: { supabase: SupabaseClient }) {
         <ProfilePanel
           supabase={supabase}
           profile={profile}
+          phone={phone}
           onSaved={setProfile}
           onClose={() => setOpen(false)}
         />
@@ -68,16 +70,19 @@ export function GuestProfileButton({ supabase }: { supabase: SupabaseClient }) {
 function ProfilePanel({
   supabase,
   profile,
+  phone,
   onSaved,
   onClose,
 }: {
   supabase: SupabaseClient;
   profile: MyProfile;
+  phone: MyPhone;
   onSaved: (p: MyProfile) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(profile.display_name ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
+  const [phoneValue, setPhoneValue] = useState(phone.phone ?? "");
   const [busy, setBusy] = useState<null | "save" | "photo">(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -97,6 +102,14 @@ function ProfilePanel({
     e.preventDefault();
     setBusy("save");
     setMessage(null);
+    if (phone.status === "ready" && phoneValue.trim() !== (phone.phone ?? "")) {
+      const problem = phoneValue.trim() ? await phone.save(phoneValue) : "A phone number is required.";
+      if (problem) {
+        setBusy(null);
+        setMessage({ kind: "error", text: problem });
+        return;
+      }
+    }
     const { data, error } = await supabase.rpc("update_my_profile", {
       p_display_name: name,
       p_bio: bio,
@@ -175,7 +188,7 @@ function ProfilePanel({
           </button>
         </div>
         <p className="mt-1 text-xs text-muted">
-          Optional. Only you and the H-Pharmacy team can see this. Your reference stays{" "}
+          Name, photo and bio are optional. Only you and the H-Pharmacy team can see this. Your reference stays{" "}
           <span className="font-mono">{profile.public_ref}</span>.
         </p>
 
@@ -216,6 +229,25 @@ function ProfilePanel({
           autoComplete="name"
           className="mt-1 w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-muted/80 hover:border-line-strong focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
         />
+
+        {phone.status === "ready" ? (
+          <>
+            <label htmlFor="profile-phone" className="mt-4 block text-sm font-semibold text-ink">
+              Phone number
+            </label>
+            <input
+              id="profile-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={phoneValue}
+              maxLength={40}
+              onChange={(e) => setPhoneValue(e.target.value)}
+              placeholder={PHONE_HINT}
+              className="mt-1 w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[16px] text-ink outline-none transition placeholder:text-muted/80 hover:border-line-strong focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/15"
+            />
+          </>
+        ) : null}
 
         <label htmlFor="profile-bio" className="mt-4 block text-sm font-semibold text-ink">
           Short bio

@@ -12,6 +12,7 @@ import { GUEST_STORAGE_KEY, isSupabaseConfigured } from "@/lib/supabase/config";
 import { getGuestClient } from "@/lib/supabase/guest-client";
 import { HandoffEntry, MovedNotice } from "./guest-handoff";
 import { GuestNotificationsButton, GuestNotifyPrompt, IosInstallBanner, useCustomerPush } from "./guest-notifications";
+import { GuestPhonePrompt, useMyPhone } from "./guest-phone";
 import { GuestProfileButton } from "./guest-profile";
 
 const BASE_TITLE = "H-Pharmacy Support";
@@ -277,6 +278,7 @@ function GuestReady({
   const chat = useConversationMessages(supabase, conversationId, "customer");
   const state = useGuestConversationState(supabase, conversationId);
   const push = useCustomerPush(supabase, conversationId);
+  const phone = useMyPhone(supabase);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
@@ -322,6 +324,10 @@ function GuestReady({
 
   const archived = !!state.archivedAt;
   return (
+    <>
+    {phone.required ? <GuestPhonePrompt phone={phone} /> : null}
+    {/* Number first: until it is saved nothing behind the popup can be used, by touch or keyboard. */}
+    <div className="h-full" inert={phone.locked}>
     <GuestFrame
       headerAction={
         <div className="flex min-w-0 items-center gap-1.5">
@@ -339,7 +345,7 @@ function GuestReady({
               <span className="hidden sm:inline">Archive</span>
             </button>
           ) : null}
-          <GuestProfileButton supabase={supabase} />
+          <GuestProfileButton supabase={supabase} phone={phone} />
         </div>
       }
     >
@@ -349,7 +355,7 @@ function GuestReady({
         </div>
       ) : null}
       <IosInstallBanner push={push} supabase={supabase} onMoved={onMoved} />
-      {state.loaded && !archived ? (
+      {state.loaded && !archived && !phone.locked ? (
         <GuestNotifyPrompt push={push} supabase={supabase} conversationId={conversationId} onMoved={onMoved} />
       ) : null}
       {archived ? (
@@ -358,6 +364,8 @@ function GuestReady({
         <GuestChat supabase={supabase} chat={chat} />
       )}
     </GuestFrame>
+    </div>
+    </>
   );
 }
 
