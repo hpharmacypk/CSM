@@ -94,6 +94,8 @@ export function ChatThread({
   const [notice, setNotice] = useState<string | null>(null);
   const [replacePinFor, setReplacePinFor] = useState<DisplayMessage | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<number | undefined>(undefined);
 
   const latestConfirmedSeq = useCallback(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -243,6 +245,19 @@ export function ChatThread({
     reportIfViewed();
   };
 
+  /** Copies a message's text, like WhatsApp: any text message, whoever sent it. */
+  const copyMessage = async (text: string) => {
+    setMenuFor(null);
+    if (!(await copyText(text))) {
+      setNotice("Couldn't copy the message. Press and hold the text to copy it instead.");
+      return;
+    }
+    setCopied(true);
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+  };
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
   const runAction = async (fn: () => Promise<string | null>) => {
     setBusy(true);
     const err = await fn();
@@ -261,6 +276,16 @@ export function ChatThread({
           <button type="button" className="shrink-0 rounded font-semibold underline" onClick={() => setNotice(null)}>
             Dismiss
           </button>
+        </div>
+      ) : null}
+
+      {copied ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-4 z-20 mx-auto w-max rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-pop"
+          role="status"
+          data-testid="copied-toast"
+        >
+          Message copied
         </div>
       ) : null}
 
@@ -443,6 +468,16 @@ export function ChatThread({
                                   mine ? "left-0" : "right-0"
                                 }`}
                               >
+                                {!m.deleted && m.type === "text" && m.body ? (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void copyMessage(m.body as string)}
+                                    className="block w-full rounded-lg px-3 py-2.5 text-left text-ink transition hover:bg-subtle"
+                                  >
+                                    Copy
+                                  </button>
+                                ) : null}
                                 {!m.deleted ? (
                                   m.id === pinnedId ? (
                                     <button
@@ -678,6 +713,36 @@ export function ChatThread({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Puts text on the clipboard. Falls back to a hidden text box for browsers
+ * without the Clipboard API (some in-app browsers). Returns false on failure.
+ */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall back below
+  }
+  const box = document.createElement("textarea");
+  box.value = text;
+  box.setAttribute("readonly", "");
+  box.style.position = "fixed";
+  box.style.opacity = "0";
+  document.body.appendChild(box);
+  box.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  box.remove();
+  return ok;
 }
 
 function DotsIcon() {
