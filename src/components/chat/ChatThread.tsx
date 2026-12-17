@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DisplayMessage } from "@/lib/chat/use-conversation-messages";
 import type { AgentChoice, DeliveryFormValues, Message, SenderRole } from "@/lib/types";
 import { AgentOffer, ASSISTANT_NAME, AssistantGlyph } from "./AgentActions";
+import { attachmentFileName, downloadAttachment } from "@/lib/chat/download";
 import { formatDay, formatTime } from "./format";
 import { ChatImage } from "./ChatImage";
 import { isEmojiOnly } from "./EmojiPicker";
@@ -425,6 +426,7 @@ export function ChatThread({
                             ) : m.type === "image" ? (
                               <ChatImage
                                 supabase={supabase}
+                                createdAt={m.createdAt}
                                 path={m.attachmentPath}
                                 localUrl={m.localUrl}
                                 width={m.width}
@@ -476,6 +478,23 @@ export function ChatThread({
                                     className="block w-full rounded-lg px-3 py-2.5 text-left text-ink transition hover:bg-subtle"
                                   >
                                     Copy
+                                  </button>
+                                ) : null}
+                                {!m.deleted && (m.type === "image" || m.type === "audio") && m.attachmentPath ? (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setMenuFor(null);
+                                      const kind = m.type === "image" ? "image" : "audio";
+                                      const path = m.attachmentPath as string;
+                                      void runAction(() =>
+                                        downloadAttachment(supabase, path, attachmentFileName(kind, path, m.createdAt)),
+                                      );
+                                    }}
+                                    className="block w-full rounded-lg px-3 py-2.5 text-left text-ink transition hover:bg-subtle"
+                                  >
+                                    Download
                                   </button>
                                 ) : null}
                                 {!m.deleted ? (

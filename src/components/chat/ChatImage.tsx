@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { attachmentFileName, downloadAttachment } from "@/lib/chat/download";
 import { MEDIA_BUCKET } from "@/lib/chat/voice";
 
 // Short-lived: a link issued before a "delete for everyone" keeps working until
@@ -16,6 +17,8 @@ type Props = {
   localUrl: string | null;
   width: number | null;
   height: number | null;
+  /** When the message was sent (for the downloaded file's name). */
+  createdAt?: string;
 };
 
 /**
@@ -23,11 +26,12 @@ type Props = {
  * Supabase only issues if the viewer passes the conversation's Storage policy.
  * Tap to view full size.
  */
-export function ChatImage({ supabase, path, localUrl, width, height }: Props) {
+export function ChatImage({ supabase, path, localUrl, width, height, createdAt }: Props) {
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const retriedOnError = useRef(false);
 
   useEffect(() => {
@@ -123,7 +127,29 @@ export function ChatImage({ supabase, path, localUrl, width, height }: Props) {
           className="fixed inset-0 z-50 flex flex-col bg-black/90"
           onClick={() => setOpen(false)}
         >
-          <div className="flex justify-end gap-2 p-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 p-3">
+            {downloadError ? (
+              <span className="mr-auto text-sm text-white/80" role="alert">
+                {downloadError}
+              </span>
+            ) : null}
+            {path ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDownloadError(null);
+                  void downloadAttachment(
+                    supabase,
+                    path,
+                    attachmentFileName("image", path, createdAt ?? new Date().toISOString()),
+                  ).then(setDownloadError);
+                }}
+                className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-white/90"
+              >
+                Download
+              </button>
+            ) : null}
             <a
               href={src}
               target="_blank"
